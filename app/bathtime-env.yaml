@@ -1,0 +1,80 @@
+esphome:
+  name: bathtime-env
+  min_version: 2026.11.1
+
+rp2:
+  board: rpipico
+
+logger:
+  baud_rate: 0
+
+power_supply:
+  - id: grove_power
+    pin: GPIO18
+    enable_on_boot: true
+    enable_time: 25ms
+
+i2c:
+  id: grove_i2c
+  sda: GPIO20
+  scl: GPIO21
+  frequency: 100kHz
+  scan: true
+
+uart:
+  id: display_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 115200
+
+external_components:
+  - source:
+      type: local
+      path: ../driver/device
+    components: [env_pro]
+
+sensor:
+  - platform: env_pro
+    i2c_id: grove_i2c
+    address: 0x77
+    temperature:
+      id: env_temperature
+      filters:
+        - timeout: 30s
+    humidity:
+      id: env_humidity
+      filters:
+        - timeout: 30s
+    pressure:
+      id: env_pressure
+      filters:
+        - timeout: 30s
+    iaq:
+      id: env_iaq
+      filters:
+        - timeout: 30s
+    co2_equivalent:
+      id: env_co2_equivalent
+      filters:
+        - timeout: 30s
+    breath_voc_equivalent:
+      id: env_breath_voc_equivalent
+      filters:
+        - timeout: 30s
+    iaq_accuracy:
+      id: env_iaq_accuracy
+      filters:
+        - timeout: 30s
+
+packet_transport:
+  - platform: uart
+    uart_id: display_uart
+    update_interval: 10s
+    sensors:
+      - env_temperature
+      - env_humidity
+      - env_pressure
+      - env_iaq
+      - env_co2_equivalent
+      - env_breath_voc_equivalent
+      - env_iaq_accuracy

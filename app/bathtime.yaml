@@ -1,0 +1,41 @@
+esphome:
+  name: bathtime
+  friendly_name: Bathtime
+  min_version: 2026.11.1
+  includes:
+    - ../module/weather-forecast.h
+
+packages:
+  d1_display: !include ../bsp/d1-display.yaml
+  environment: !include ../module/environment-link.yaml
+  home_data: !include ../module/home-data.yaml
+  dashboard: !include dashboard.yaml
+  dashboard_data: !include ../module/dashboard-data.yaml
+
+logger:
+  hardware_uart: UART0
+
+json:
+
+wifi:
+  id: device_wifi
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  reboot_timeout: 0s
+
+api:
+  encryption:
+    key: !secret api_key
+  reboot_timeout: 0s
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+time:
+  - platform: sntp
+    id: wall_clock
+    timezone: Asia/Seoul
+  - platform: homeassistant
+    id: ha_clock
+    timezone: Asia/Seoul

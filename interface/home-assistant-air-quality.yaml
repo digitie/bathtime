@@ -1,0 +1,11 @@
+# Optional particulate forecasts. Use an area-level point in HA secrets.yaml.
+rest:
+  - resource: !secret bathtime_air_quality_url
+    scan_interval: 10800
+    timeout: 15
+    sensor:
+      - name: Bathtime Particulate Forecast
+        unique_id: bathtime_particulate_forecast
+        value_template: "{{ now().isoformat() if value_json is mapping and 'hourly' in value_json else 'unavailable' }}"
+        json_attributes:
+          - hourly

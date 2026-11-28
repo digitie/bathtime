@@ -1,0 +1,337 @@
+# Run on the ESPHome host platform to capture the firmware's actual LVGL layout.
+# All displayed values here are fictional.
+esphome:
+  name: bathtime-preview
+  on_boot:
+    priority: -100
+    then:
+      - delay: 400ms
+      - script.execute:
+          id: update_connection_indicators
+          wifi_level: 3
+          ha_online: true
+      - lvgl.label.update:
+          id: status_time
+          text: "11월 28일 (토) 08:42"
+      - lvgl.label.update:
+          id: home_date
+          text: "11월 28일 토요일"
+      - lvgl.label.update:
+          id: home_time
+          text: "08:42"
+      - lvgl.label.update:
+          id: home_outside
+          text: "7.8°C"
+      - lvgl.label.update:
+          id: home_wind
+          text: "바람 2.4m/s"
+      - lvgl.label.update:
+          id: home_rain
+          text: "비 안옴 (20%)"
+      - lvgl.label.update:
+          id: home_weather_icon
+          text: "\U000f0595"
+          text_color: 0xffe3a4
+      - lvgl.label.update:
+          id: home_limits
+          text: "최저 3°C / 최고 11°C"
+      - lvgl.label.update:
+          id: agenda_date
+          text: "11월 28일 (토) 일정"
+      - lvgl.label.update:
+          id: agenda_time_1
+          text: "종일"
+      - lvgl.label.update:
+          id: agenda_title_1
+          text: "분리수거"
+      - lvgl.label.update:
+          id: agenda_time_2
+          text: "10:30"
+      - lvgl.label.update:
+          id: agenda_title_2
+          text: "장보기"
+      - lvgl.label.update:
+          id: agenda_time_3
+          text: "13:00"
+      - lvgl.label.update:
+          id: agenda_title_3
+          text: "가족 점심"
+      - lvgl.label.update:
+          id: agenda_time_4
+          text: "17:30"
+      - lvgl.label.update:
+          id: agenda_title_4
+          text: "저녁 산책"
+      - lvgl.label.update:
+          id: bath_temperature
+          text: "23.6°C"
+      - lvgl.label.update:
+          id: bath_humidity
+          text: "61%"
+      - lvgl.label.update:
+          id: bath_pressure
+          text: "1017.4 hPa"
+      - lvgl.label.update:
+          id: bath_lux
+          text: "12 lx"
+      - script.execute:
+          id: update_bath_controls
+          presence: 1
+          light: 1
+      - lvgl.label.update:
+          id: bath_iaq
+          text: "48"
+      - lvgl.label.update:
+          id: bath_co2
+          text: "528 ppm"
+      - lvgl.label.update:
+          id: bath_voc
+          text: "0.38 ppm"
+      - lvgl.label.update:
+          id: bath_iaq_accuracy
+          text: "보정 2/3"
+      - lvgl.label.update:
+          id: home_today_am_icon
+          text: "\U000f0595"
+          text_color: 0xffe3a4
+      - lvgl.label.update:
+          id: home_today_am_rain
+          text: "20%"
+      - lvgl.label.update:
+          id: home_today_pm_icon
+          text: "\U000f0590"
+          text_color: 0xcad4e5
+      - lvgl.label.update:
+          id: home_today_pm_rain
+          text: "30%"
+      - lvgl.label.update:
+          id: home_today_low
+          text: "3°"
+      - lvgl.label.update:
+          id: home_today_high
+          text: "11°"
+      - lvgl.label.update:
+          id: home_today_pm10
+          text: "22"
+          text_color: 0x1787ff
+      - lvgl.label.update:
+          id: home_today_pm25
+          text: "13"
+          text_color: 0x1787ff
+      - lvgl.label.update:
+          id: home_tomorrow_am_icon
+          text: "\U000f0599"
+          text_color: 0xffd16c
+      - lvgl.label.update:
+          id: home_tomorrow_am_rain
+          text: "10%"
+      - lvgl.label.update:
+          id: home_tomorrow_pm_icon
+          text: "\U000f0595"
+          text_color: 0xffe3a4
+      - lvgl.label.update:
+          id: home_tomorrow_pm_rain
+          text: "40%"
+      - lvgl.label.update:
+          id: home_tomorrow_low
+          text: "2°"
+      - lvgl.label.update:
+          id: home_tomorrow_high
+          text: "10°"
+      - lvgl.label.update:
+          id: home_tomorrow_pm10
+          text: "43"
+          text_color: 0x4dbd78
+      - lvgl.label.update:
+          id: home_tomorrow_pm25
+          text: "20"
+          text_color: 0x4dbd78
+      - lvgl.label.update:
+          id: forecast_1_date
+          text: "11/29 (일)"
+      - lvgl.label.update:
+          id: forecast_1_am_icon
+          text: "\U000f0599"
+          text_color: 0xffd16c
+      - lvgl.label.update:
+          id: forecast_1_am_rain
+          text: "10%"
+      - lvgl.label.update:
+          id: forecast_1_pm_icon
+          text: "\U000f0595"
+          text_color: 0xffe3a4
+      - lvgl.label.update:
+          id: forecast_1_pm_rain
+          text: "40%"
+      - lvgl.label.update:
+          id: forecast_1_low
+          text: "2°"
+      - lvgl.label.update:
+          id: forecast_1_high
+          text: "10°"
+      - lvgl.label.update:
+          id: forecast_2_date
+          text: "11/30 (월)"
+      - lvgl.label.update:
+          id: forecast_2_am_icon
+          text: "\U000f0590"
+          text_color: 0xcad4e5
+      - lvgl.label.update:
+          id: forecast_2_am_rain
+          text: "30%"
+      - lvgl.label.update:
+          id: forecast_2_pm_icon
+          text: "\U000f0595"
+          text_color: 0xffe3a4
+      - lvgl.label.update:
+          id: forecast_2_pm_rain
+          text: "20%"
+      - lvgl.label.update:
+          id: forecast_2_low
+          text: "4°"
+      - lvgl.label.update:
+          id: forecast_2_high
+          text: "15°"
+      - lvgl.label.update:
+          id: forecast_3_date
+          text: "12/01 (화)"
+      - lvgl.label.update:
+          id: forecast_3_am_icon
+          text: "\U000f0599"
+          text_color: 0xffd16c
+      - lvgl.label.update:
+          id: forecast_3_am_rain
+          text: "10%"
+      - lvgl.label.update:
+          id: forecast_3_pm_icon
+          text: "\U000f0594"
+          text_color: 0xc1b9f4
+      - lvgl.label.update:
+          id: forecast_3_pm_rain
+          text: "10%"
+      - lvgl.label.update:
+          id: forecast_3_low
+          text: "4°"
+      - lvgl.label.update:
+          id: forecast_3_high
+          text: "13°"
+      - lvgl.label.update:
+          id: forecast_4_date
+          text: "12/02 (수)"
+      - lvgl.label.update:
+          id: forecast_4_am_icon
+          text: "\U000f0590"
+          text_color: 0xcad4e5
+      - lvgl.label.update:
+          id: forecast_4_am_rain
+          text: "30%"
+      - lvgl.label.update:
+          id: forecast_4_pm_icon
+          text: "\U000f0590"
+          text_color: 0xcad4e5
+      - lvgl.label.update:
+          id: forecast_4_pm_rain
+          text: "40%"
+      - lvgl.label.update:
+          id: forecast_4_low
+          text: "2°"
+      - lvgl.label.update:
+          id: forecast_4_high
+          text: "15°"
+      - lvgl.label.update:
+          id: forecast_5_date
+          text: "12/03 (목)"
+      - lvgl.label.update:
+          id: forecast_5_am_icon
+          text: "\U000f0595"
+          text_color: 0xffe3a4
+      - lvgl.label.update:
+          id: forecast_5_am_rain
+          text: "40%"
+      - lvgl.label.update:
+          id: forecast_5_pm_icon
+          text: "\U000f0591"
+          text_color: 0xa5c6d9
+      - lvgl.label.update:
+          id: forecast_5_pm_rain
+          text: "10%"
+      - lvgl.label.update:
+          id: forecast_5_low
+          text: "7°"
+      - lvgl.label.update:
+          id: forecast_5_high
+          text: "15°"
+      - lvgl.label.update:
+          id: home_feels_like
+          text: "체감(3.3℃)"
+      - lvgl.label.update:
+          id: home_dust_pm10
+          text: "27"
+          text_color: 0x1787ff
+      - lvgl.label.update:
+          id: home_dust_pm25
+          text: "19"
+          text_color: 0x4dbd78
+      - lvgl.page.show: clock_page
+      - delay: 400ms
+      - snapshot.take:
+          id: preview_screen
+          filename: "01-clock"
+      - lvgl.page.show: weather_page
+      - delay: 400ms
+      - snapshot.take:
+          id: preview_screen
+          filename: "02-weather"
+      - lvgl.page.show: agenda_page
+      - delay: 400ms
+      - snapshot.take:
+          id: preview_screen
+          filename: "03-agenda"
+      - lvgl.page.show: bath_page
+      - delay: 400ms
+      - snapshot.take:
+          id: preview_screen
+          filename: "04-bath"
+      - script.execute:
+          id: update_connection_indicators
+          wifi_level: 0
+          ha_online: false
+      - lvgl.page.show: clock_page
+      - delay: 400ms
+      - snapshot.take:
+          id: preview_screen
+          filename: "05-offline-indicators"
+      - script.execute:
+          id: update_bath_controls
+          presence: 0
+          light: 0
+      - lvgl.page.show: bath_page
+      - delay: 400ms
+      - snapshot.take:
+          id: preview_screen
+          filename: "06-bath-unoccupied"
+      - lambda: std::exit(0);
+
+host:
+
+logger:
+
+packages:
+  dashboard: !include ../app/dashboard.yaml
+
+display:
+  - platform: snapshot
+    id: preview_screen
+    dimensions: 480x480
+    auto_clear_enabled: false
+    update_interval: never
+
+lvgl:
+  displays: [preview_screen]
+
+script:
+  - id: set_bath_light
+    parameters:
+      turn_on: bool
+    then:
+      - logger.log: "Preview light button"

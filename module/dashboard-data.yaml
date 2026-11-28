@@ -1,0 +1,254 @@
+interval:
+  - interval: 1s
+    then:
+      - lambda: |-
+          const auto update = [](lv_obj_t *widget, const std::string &text) {
+            if (text != lv_label_get_text(widget)) {
+              lv_label_set_text(widget, text.c_str());
+            }
+          };
+          const auto sample = [](float value, const char *format) -> std::string {
+            if (!std::isfinite(value)) {
+              return "—";
+            }
+            char text[32];
+            snprintf(text, sizeof(text), format, value);
+            return text;
+          };
+          const bool ha_online = esphome::api::global_api_server->is_connected(true);
+          int wifi_level = 0;
+          if (id(device_wifi).is_connected()) {
+            const auto rssi = id(device_wifi).wifi_rssi();
+            wifi_level = rssi >= -60 ? 3 : rssi >= -75 ? 2 : 1;
+          }
+          id(update_connection_indicators).execute(wifi_level, ha_online);
+          const auto state = [ha_online](const esphome::text_sensor::TextSensor *source) -> std::string {
+            if (!ha_online || !source->has_state() || source->state == "unavailable" ||
+                source->state == "unknown" || source->state == "None") {
+              return "";
+            }
+            return source->state;
+          };
+          const auto numeric_state = [&](const esphome::text_sensor::TextSensor *source) -> float {
+            const std::string text = state(source);
+            char *end = nullptr;
+            const float value = strtof(text.c_str(), &end);
+            return end == text.c_str() ? NAN : value;
+          };
+          const auto number = [&](const esphome::text_sensor::TextSensor *source, const char *format) {
+            return sample(numeric_state(source), format);
+          };
+
+          auto now = id(wall_clock).now();
+          if (!now.is_valid()) {
+            now = id(ha_clock).now();
+          }
+          if (now.is_valid()) {
+            static const char *weekdays[] = {"일", "월", "화", "수", "목", "금", "토"};
+            char date[48];
+            snprintf(date, sizeof(date), "%u월 %u일 %s요일", now.month, now.day_of_month,
+                     weekdays[now.day_of_week - 1]);
+            update(id(home_date), date);
+            char short_date[32];
+            snprintf(short_date, sizeof(short_date), "%u월 %u일 (%s)", now.month, now.day_of_month,
+                     weekdays[now.day_of_week - 1]);
+            const auto clock = now.strftime("%H:%M");
+            update(id(home_time), clock);
+            update(id(status_time), std::string(short_date) + " " + clock);
+            update(id(agenda_date), std::string(short_date) + " 일정");
+          }
+
+          const auto outside = number(id(outside_text), "%.1f°C");
+          const auto minimum = number(id(min_text), "%.0f°C");
+          const auto maximum = number(id(max_text), "%.0f°C");
+          const float rainfall_rate = numeric_state(id(rain_text));
+          const auto rainfall = sample(rainfall_rate, "%.1f mm/h");
+          update(id(home_outside), outside);
+          const float feels_like = numeric_state(id(feels_like_text));
+          update(id(home_feels_like), std::isfinite(feels_like) ? "체감(" + sample(feels_like, "%.1f℃") + ")" : "체감 —");
+          update(id(home_wind), "바람 " + number(id(wind_text), "%.1fm/s"));
+          update(id(home_limits), "최저 " + minimum + " / 최고 " + maximum);
+          std::string rain_now = rainfall_rate == 0.0f ? "비 안옴" : rainfall;
+          static bathtime::ForecastFeed feed;
+          feed.update(state(id(forecast_weekly)));
+          const auto tomorrow = now.is_valid() ? ESPTime::from_epoch_local(now.timestamp + 24 * 60 * 60) : ESPTime{};
+          const auto *today = now.is_valid() ? feed.find(now) : nullptr;
+          const auto rain_chance = today == nullptr ? NAN : now.hour < 12 ? today->am_rain : today->pm_rain;
+          if (std::isfinite(rain_chance)) {
+            rain_now += " (" + sample(rain_chance, "%.0f%%") + ")";
+          }
+          update(id(home_rain), rain_now);
+          const auto update_pm = [&](lv_obj_t *widget, float concentration, bool fine) {
+            const float rounded = std::round(concentration);
+            const bool valid = std::isfinite(rounded) && rounded >= 0;
+            const auto value = valid ? sample(rounded, "%.0f") : "—";
+            if (value == lv_label_get_text(widget)) {
+              return;
+            }
+            const auto color = !valid ? 0xAABBD5
+                               : rounded <= (fine ? 15 : 30) ? 0x1787FF
+                               : rounded <= (fine ? 35 : 80) ? 0x4DBD78
+                               : rounded <= (fine ? 75 : 150) ? 0xF29D52 : 0xE52B27;
+            lv_label_set_text(widget, value.c_str());
+            lv_obj_set_style_text_color(widget, lv_color_hex(color), 0);
+          };
+          update_pm(id(home_dust_pm10), numeric_state(id(pm10_text)), false);
+          update_pm(id(home_dust_pm25), numeric_state(id(pm25_text)), true);
+          struct WeatherCondition {
+            const char *key;
+            const char *glyph;
+          };
+          const auto weather_condition = [](const std::string &condition) -> WeatherCondition {
+            static const WeatherCondition conditions[] = {
+              {"sunny", "\U000f0599"},
+              {"clear-night", "\U000f0594"},
+              {"partlycloudy", "\U000f0595"},
+              {"cloudy", "\U000f0590"},
+              {"rainy", "\U000f0597"},
+              {"pouring", "\U000f0596"},
+              {"snowy", "\U000f0598"},
+              {"snowy-rainy", "\U000f067f"},
+              {"lightning", "\U000f067e"},
+              {"lightning-rainy", "\U000f067e"},
+              {"fog", "\U000f0591"},
+              {"windy", "\U000f059d"},
+              {"windy-variant", "\U000f059d"},
+              {"hail", "\U000f0592"},
+            };
+            for (const auto &entry : conditions) {
+              if (condition == entry.key) {
+                return entry;
+              }
+            }
+            return {"", "\U000f0625"};
+          };
+
+          const auto update_icon = [&](lv_obj_t *widget, const std::string &condition) {
+            const auto glyph = weather_condition(condition).glyph;
+            if (strcmp(lv_label_get_text(widget), glyph) != 0) {
+              lv_label_set_text(widget, glyph);
+              uint32_t color = 0xCAD4E5;
+              if (condition == "sunny") {
+                color = 0xFFD16C;
+              } else if (condition == "partlycloudy") {
+                color = 0xFFE3A4;
+              } else if (condition == "clear-night") {
+                color = 0xC1B9F4;
+              } else if (condition == "rainy" || condition == "pouring") {
+                color = 0x80C6FF;
+              } else if (condition == "snowy" || condition == "snowy-rainy" || condition == "hail") {
+                color = 0xC9EEFF;
+              } else if (condition == "lightning" || condition == "lightning-rainy") {
+                color = 0xEECC8C;
+              } else if (condition == "fog" || condition == "windy" || condition == "windy-variant") {
+                color = 0xA5C6D9;
+              }
+              lv_obj_set_style_text_color(widget, lv_color_hex(color), 0);
+            }
+          };
+          const auto condition = state(id(outdoor_condition));
+          update_icon(id(home_weather_icon), condition);
+
+          if (now.is_valid()) {
+            const auto day_at = [now](int offset) {
+              return ESPTime::from_epoch_local(now.timestamp + offset * 24 * 60 * 60);
+            };
+            const auto day_title = [](const ESPTime &date) {
+              static constexpr const char *weekdays[] = {"일", "월", "화", "수", "목", "금", "토"};
+              char text[32];
+              snprintf(text, sizeof(text), "%02u/%02u (%s)", date.month, date.day_of_month,
+                       weekdays[date.day_of_week - 1]);
+              return std::string(text);
+            };
+
+            struct DayLabels {
+              lv_obj_t *am_icon;
+              lv_obj_t *pm_icon;
+              lv_obj_t *am_rain;
+              lv_obj_t *pm_rain;
+              lv_obj_t *low;
+              lv_obj_t *high;
+            };
+            const auto render_day = [&](const DayLabels &labels, const bathtime::ForecastDay &day) {
+              update_icon(labels.am_icon, day.am);
+              update_icon(labels.pm_icon, day.pm == "sunny" ? "clear-night" : day.pm);
+              update(labels.am_rain, sample(day.am_rain, "%.0f%%"));
+              update(labels.pm_rain, sample(day.pm_rain, "%.0f%%"));
+              update(labels.low, sample(day.low, "%.0f°"));
+              update(labels.high, sample(day.high, "%.0f°"));
+            };
+            const bathtime::ForecastDay no_forecast{};
+            const auto forecast_for = [&](const ESPTime &date) -> const bathtime::ForecastDay & {
+              const auto *forecast = feed.find(date);
+              return forecast == nullptr ? no_forecast : *forecast;
+            };
+            auto today_forecast = forecast_for(now);
+            if (!std::isfinite(today_forecast.low)) {
+              today_forecast.low = numeric_state(id(min_text));
+            }
+            if (!std::isfinite(today_forecast.high)) {
+              today_forecast.high = numeric_state(id(max_text));
+            }
+            const auto &tomorrow_forecast = forecast_for(tomorrow);
+            render_day({id(home_today_am_icon), id(home_today_pm_icon), id(home_today_am_rain), id(home_today_pm_rain),
+                 id(home_today_low), id(home_today_high)}, today_forecast);
+            render_day({id(home_tomorrow_am_icon), id(home_tomorrow_pm_icon), id(home_tomorrow_am_rain), id(home_tomorrow_pm_rain),
+                 id(home_tomorrow_low), id(home_tomorrow_high)}, tomorrow_forecast);
+            update_pm(id(home_today_pm10), today_forecast.pm10, false);
+            update_pm(id(home_today_pm25), today_forecast.pm25, true);
+            update_pm(id(home_tomorrow_pm10), tomorrow_forecast.pm10, false);
+            update_pm(id(home_tomorrow_pm25), tomorrow_forecast.pm25, true);
+
+            struct DatedLabels {
+              lv_obj_t *date;
+              DayLabels data;
+            };
+            const DatedLabels days[] = {
+                {id(forecast_1_date), {id(forecast_1_am_icon), id(forecast_1_pm_icon), id(forecast_1_am_rain), id(forecast_1_pm_rain),
+                 id(forecast_1_low), id(forecast_1_high)}},
+                {id(forecast_2_date), {id(forecast_2_am_icon), id(forecast_2_pm_icon), id(forecast_2_am_rain), id(forecast_2_pm_rain),
+                 id(forecast_2_low), id(forecast_2_high)}},
+                {id(forecast_3_date), {id(forecast_3_am_icon), id(forecast_3_pm_icon), id(forecast_3_am_rain), id(forecast_3_pm_rain),
+                 id(forecast_3_low), id(forecast_3_high)}},
+                {id(forecast_4_date), {id(forecast_4_am_icon), id(forecast_4_pm_icon), id(forecast_4_am_rain), id(forecast_4_pm_rain),
+                 id(forecast_4_low), id(forecast_4_high)}},
+                {id(forecast_5_date), {id(forecast_5_am_icon), id(forecast_5_pm_icon), id(forecast_5_am_rain), id(forecast_5_pm_rain),
+                 id(forecast_5_low), id(forecast_5_high)}},
+            };
+            for (size_t i = 0; i < std::size(days); ++i) {
+              const auto date = day_at(static_cast<int>(i) + 1);
+              update(days[i].date, day_title(date));
+              render_day(days[i].data, forecast_for(date));
+            }
+          }
+
+          const auto agenda_row = [&](lv_obj_t *time_label, lv_obj_t *title_label,
+                                     const esphome::text_sensor::TextSensor *time_source,
+                                     const esphome::text_sensor::TextSensor *title_source, bool first_row) {
+            const auto time = state(time_source);
+            const auto title = state(title_source);
+            update(time_label, time);
+            update(title_label, title.empty() && first_row ? "일정 연결 대기" : title);
+          };
+          agenda_row(id(agenda_time_1), id(agenda_title_1), id(calendar_time_1), id(calendar_title_1), true);
+          agenda_row(id(agenda_time_2), id(agenda_title_2), id(calendar_time_2), id(calendar_title_2), false);
+          agenda_row(id(agenda_time_3), id(agenda_title_3), id(calendar_time_3), id(calendar_title_3), false);
+          agenda_row(id(agenda_time_4), id(agenda_title_4), id(calendar_time_4), id(calendar_title_4), false);
+
+          const auto temp = sample(id(bathroom_temperature).state, "%.1f°C");
+          const auto humidity = sample(id(bathroom_humidity).state, "%.0f%%");
+          update(id(bath_temperature), temp);
+          update(id(bath_humidity), humidity);
+          update(id(bath_pressure), sample(id(bathroom_pressure).state, "%.1f hPa"));
+          const float iaq_accuracy = id(bathroom_iaq_accuracy).state;
+          update(id(bath_iaq), sample(id(bathroom_iaq).state, "%.0f"));
+          update(id(bath_co2), sample(id(bathroom_co2).state, "%.0f ppm"));
+          update(id(bath_voc), sample(id(bathroom_voc).state, "%.2f ppm"));
+          update(id(bath_iaq_accuracy), std::isfinite(iaq_accuracy) ? "보정 " + sample(iaq_accuracy, "%.0f/3") : "보정 —");
+          update(id(bath_lux), number(id(ha_illuminance), "%.0f lx"));
+
+          const auto presence = state(id(ha_occupancy));
+          const auto light = state(id(ha_light_state));
+          const int occupancy = presence == "on" ? 1 : presence == "off" ? 0 : -1;
+          const int light_state = light == "on" ? 1 : light == "off" ? 0 : -1;
+          id(update_bath_controls).execute(occupancy, light_state);

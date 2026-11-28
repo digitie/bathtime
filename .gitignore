@@ -1,0 +1,5 @@
+/.local/
+/app/secrets.yaml
+/.esphome/
+/app/.esphome/
+/tools/.esphome/

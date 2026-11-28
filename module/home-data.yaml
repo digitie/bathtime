@@ -1,0 +1,93 @@
+# Sources stay local through ESPHome secrets. Helper IDs are defined by the HA package.
+text_sensor:
+  - platform: homeassistant
+    id: forecast_weekly
+    entity_id: sensor.bathtime_forecast
+    attribute: weekly_preview
+  - platform: homeassistant
+    id: outdoor_condition
+    entity_id: !secret weather_entity
+  - platform: homeassistant
+    id: outside_text
+    entity_id: !secret weather_entity
+    attribute: temperature
+  - platform: homeassistant
+    id: feels_like_text
+    entity_id: !secret weather_feels_like
+  - platform: homeassistant
+    id: min_text
+    entity_id: !secret weather_min
+  - platform: homeassistant
+    id: max_text
+    entity_id: !secret weather_max
+  - platform: homeassistant
+    id: wind_text
+    entity_id: !secret weather_wind
+  - platform: homeassistant
+    id: rain_text
+    entity_id: !secret weather_rain
+  - platform: homeassistant
+    id: pm10_text
+    entity_id: !secret weather_pm10
+  - platform: homeassistant
+    id: pm25_text
+    entity_id: !secret weather_pm25
+  - platform: homeassistant
+    id: ha_occupancy
+    entity_id: !secret bathroom_occupancy
+  - platform: homeassistant
+    id: ha_illuminance
+    entity_id: !secret bathroom_illuminance
+  - platform: homeassistant
+    id: ha_light_state
+    entity_id: !secret bathroom_light
+  - platform: homeassistant
+    id: calendar_time_1
+    entity_id: sensor.bathtime_agenda
+    attribute: time_1
+  - platform: homeassistant
+    id: calendar_title_1
+    entity_id: sensor.bathtime_agenda
+    attribute: title_1
+  - platform: homeassistant
+    id: calendar_time_2
+    entity_id: sensor.bathtime_agenda
+    attribute: time_2
+  - platform: homeassistant
+    id: calendar_title_2
+    entity_id: sensor.bathtime_agenda
+    attribute: title_2
+  - platform: homeassistant
+    id: calendar_time_3
+    entity_id: sensor.bathtime_agenda
+    attribute: time_3
+  - platform: homeassistant
+    id: calendar_title_3
+    entity_id: sensor.bathtime_agenda
+    attribute: title_3
+  - platform: homeassistant
+    id: calendar_time_4
+    entity_id: sensor.bathtime_agenda
+    attribute: time_4
+  - platform: homeassistant
+    id: calendar_title_4
+    entity_id: sensor.bathtime_agenda
+    attribute: title_4
+
+script:
+  - id: set_bath_light
+    parameters:
+      turn_on: bool
+    then:
+      - if:
+          condition:
+            and:
+              - api.connected:
+                  state_subscription_only: true
+              - lambda: return id(ha_light_state).state == "on" || id(ha_light_state).state == "off";
+          then:
+            - homeassistant.action:
+                action: !lambda |-
+                  return turn_on ? "light.turn_on" : "light.turn_off";
+                data:
+                  entity_id: !secret bathroom_light
