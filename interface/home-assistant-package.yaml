@@ -1,0 +1,134 @@
+# Add this file as a Home Assistant package. Source IDs go in HA secrets.yaml.
+template:
+  - triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: time_pattern
+        minutes: "/15"
+      - trigger: state
+        entity_id:
+          - !secret bathtime_weather_entity
+          - sensor.bathtime_particulate_forecast
+        not_to: [unknown, unavailable]
+    actions:
+      - action: weather.get_forecasts
+        continue_on_error: true
+        target:
+          entity_id: !secret bathtime_weather_entity
+        data:
+          type: twice_daily
+        response_variable: forecast_response
+      - variables:
+          day_summary: >-
+            {%- set weather = (forecast_response | default({}) | first | default(none)) -%}
+            {%- set days = forecast_response[weather].get('forecast', []) if weather is not none else [] -%}
+            {%- set air = state_attr('sensor.bathtime_particulate_forecast', 'hourly') or {} -%}
+            {%- set output = namespace(rows=[]) -%}
+            {%- for offset in range(7) -%}
+              {%- set date = (now() + timedelta(days=offset)).date() -%}
+              {%- set match = namespace(items=[]) -%}
+              {%- for period in days -%}
+                {%- set stamp = as_datetime(period.datetime | default(''), none) -%}
+                {%- if stamp is not none and as_local(stamp).date() == date -%}
+                  {%- set match.items = match.items + [period] -%}
+                {%- endif -%}
+              {%- endfor -%}
+              {%- set am = match.items | selectattr('is_daytime', 'eq', true) | first | default({}) -%}
+              {%- set pm = match.items | selectattr('is_daytime', 'eq', false) | first | default({}) -%}
+              {%- set any_period = am or pm -%}
+              {%- set probabilities = [am.get('precipitation_probability'), pm.get('precipitation_probability')] | select('number') | list -%}
+              {%- set rain = probabilities | max if probabilities else none -%}
+              {%- set particles = namespace(pm10=[], pm25=[]) -%}
+              {%- set timestamps = air.get('time', []) -%}
+              {%- set pm10 = air.get('pm10', []) -%}
+              {%- set pm25 = air.get('pm2_5', []) -%}
+              {%- for stamp in timestamps -%}
+                {%- if stamp[:10] == date.isoformat() -%}
+                  {%- set idx = loop.index0 -%}
+                  {%- if idx < pm10 | length and pm10[idx] is number -%}
+                    {%- set particles.pm10 = particles.pm10 + [pm10[idx]] -%}
+                  {%- endif -%}
+                  {%- if idx < pm25 | length and pm25[idx] is number -%}
+                    {%- set particles.pm25 = particles.pm25 + [pm25[idx]] -%}
+                  {%- endif -%}
+                {%- endif -%}
+              {%- endfor -%}
+              {%- set output.rows = output.rows + [{
+                'date': date.strftime('%Y%m%d') | int,
+                'am': am.get('condition') or '',
+                'pm': pm.get('condition') or '',
+                'low': any_period.get('templow'),
+                'high': any_period.get('temperature'),
+                'am_rain': am.get('precipitation_probability'),
+                'pm_rain': pm.get('precipitation_probability'),
+                'pm10': (particles.pm10 | average | round(0)) if particles.pm10 else none,
+                'pm25': (particles.pm25 | average | round(0)) if particles.pm25 else none,
+                'rain': rain
+              }] -%}
+            {%- endfor -%}
+            {{ output.rows }}
+    sensor:
+      - name: Bathtime Forecast
+        unique_id: bathtime_forecast
+        default_entity_id: sensor.bathtime_forecast
+        state: "{{ now().isoformat() }}"
+        attributes:
+          weekly_preview: "{{ 'v1:' ~ ({'days': day_summary} | to_json) }}"
+          today_am: "{{ day_summary[0].am }}"
+          today_pm: "{{ day_summary[0].pm }}"
+          today_am_rain: "{{ day_summary[0].am_rain }}"
+          today_pm_rain: "{{ day_summary[0].pm_rain }}"
+          tomorrow_am_rain: "{{ day_summary[1].am_rain }}"
+          tomorrow_pm_rain: "{{ day_summary[1].pm_rain }}"
+          today_rain_probability: "{{ day_summary[0].rain }}"
+          tomorrow_am: "{{ day_summary[1].am }}"
+          tomorrow_pm: "{{ day_summary[1].pm }}"
+          tomorrow_low: "{{ day_summary[1].low }}"
+          tomorrow_high: "{{ day_summary[1].high }}"
+          tomorrow_rain: "{{ day_summary[1].rain }}"
+          after_tomorrow_am: "{{ day_summary[2].am }}"
+          after_tomorrow_pm: "{{ day_summary[2].pm }}"
+          after_tomorrow_low: "{{ day_summary[2].low }}"
+          after_tomorrow_high: "{{ day_summary[2].high }}"
+          after_tomorrow_rain: "{{ day_summary[2].rain }}"
+
+  - triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: time_pattern
+        minutes: "/5"
+    actions:
+      - action: calendar.get_events
+        continue_on_error: true
+        target:
+          entity_id: !secret bathtime_calendar_entity
+        data:
+          start_date_time: "{{ today_at('00:00').isoformat() }}"
+          end_date_time: "{{ (today_at('00:00') + timedelta(days=1)).isoformat() }}"
+        response_variable: agenda_response
+      - variables:
+          agenda_items: "{{ merge_response(agenda_response | default({})) | sort(attribute='start') if agenda_response is defined and agenda_response else [] }}"
+          agenda_rows: >-
+            {%- set data = namespace(rows=[]) -%}
+            {%- for event in agenda_items[:4] -%}
+              {%- set start = event.start | string -%}
+              {%- set begin = as_datetime(start, none) -%}
+              {%- set time = '종일' if start | length == 10 else as_local(begin).strftime('%H:%M') if begin else '—' -%}
+              {%- set title = (event.summary | default('일정', true) | string).split() | join(' ') -%}
+              {%- set data.rows = data.rows + [{'time': time, 'title': title[:80]}] -%}
+            {%- endfor -%}
+            {{ data.rows }}
+    sensor:
+      - name: Bathtime Agenda
+        unique_id: bathtime_agenda
+        default_entity_id: sensor.bathtime_agenda
+        state: "{{ now().isoformat() }}"
+        attributes:
+          time_1: "{{ agenda_rows[0].time if agenda_rows | length > 0 else '' }}"
+          title_1: "{{ agenda_rows[0].title if agenda_rows | length > 0 else '오늘 일정 없음' if agenda_response is defined and agenda_response else '' }}"
+          time_2: "{{ agenda_rows[1].time if agenda_rows | length > 1 else '' }}"
+          title_2: "{{ agenda_rows[1].title if agenda_rows | length > 1 else '' }}"
+          time_3: "{{ agenda_rows[2].time if agenda_rows | length > 2 else '' }}"
+          title_3: "{{ agenda_rows[2].title if agenda_rows | length > 2 else '' }}"
+          time_4: "{{ agenda_rows[3].time if agenda_rows | length > 3 else '' }}"
+          title_4: "{{ agenda_rows[3].title if agenda_rows | length > 3 else '' }}"

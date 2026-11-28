@@ -1,0 +1,91 @@
+uart:
+  id: sensor_uart
+  tx_pin: GPIO20
+  rx_pin: GPIO19
+  baud_rate: 115200
+
+packet_transport:
+  - platform: uart
+    uart_id: sensor_uart
+    providers:
+      - name: bathtime-env
+
+sensor:
+  - platform: packet_transport
+    provider: bathtime-env
+    id: bathroom_temperature
+    remote_id: env_temperature
+    internal: false
+    name: Bathroom temperature
+    device_class: temperature
+    state_class: measurement
+    unit_of_measurement: "°C"
+    accuracy_decimals: 1
+    filters:
+      - timeout: 35s
+  - platform: packet_transport
+    provider: bathtime-env
+    id: bathroom_humidity
+    remote_id: env_humidity
+    internal: false
+    name: Bathroom humidity
+    device_class: humidity
+    state_class: measurement
+    unit_of_measurement: "%"
+    accuracy_decimals: 0
+    filters:
+      - timeout: 35s
+  - platform: packet_transport
+    provider: bathtime-env
+    id: bathroom_pressure
+    remote_id: env_pressure
+    internal: false
+    name: Bathroom pressure
+    device_class: pressure
+    state_class: measurement
+    unit_of_measurement: hPa
+    accuracy_decimals: 1
+    filters:
+      - timeout: 35s
+  - platform: packet_transport
+    provider: bathtime-env
+    id: bathroom_iaq
+    remote_id: env_iaq
+    internal: false
+    name: Bathroom IAQ
+    state_class: measurement
+    accuracy_decimals: 0
+    filters:
+      - timeout: 35s
+  - platform: packet_transport
+    provider: bathtime-env
+    id: bathroom_co2
+    remote_id: env_co2_equivalent
+    internal: false
+    name: Bathroom CO2 equivalent
+    unit_of_measurement: ppm
+    state_class: measurement
+    accuracy_decimals: 0
+    filters:
+      - timeout: 35s
+  - platform: packet_transport
+    provider: bathtime-env
+    id: bathroom_voc
+    remote_id: env_breath_voc_equivalent
+    internal: false
+    name: Bathroom breath VOC equivalent
+    unit_of_measurement: ppm
+    state_class: measurement
+    accuracy_decimals: 2
+    filters:
+      - timeout: 35s
+  - platform: packet_transport
+    provider: bathtime-env
+    id: bathroom_iaq_accuracy
+    remote_id: env_iaq_accuracy
+    internal: false
+    name: Bathroom IAQ accuracy
+    state_class: measurement
+    accuracy_decimals: 0
+    filters:
+      - timeout: 35s

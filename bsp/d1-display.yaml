@@ -1,0 +1,58 @@
+esp32:
+  board: esp32-s3-devkitc-1
+  flash_size: 8MB
+  framework:
+    type: esp-idf
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+i2c:
+  sda: GPIO39
+  scl: GPIO40
+  scan: false
+
+spi:
+  clk_pin: GPIO41
+  mosi_pin: GPIO48
+
+pca9554:
+  - id: lcd_expander
+    address: 0x20
+    pin_count: 16
+
+display:
+  - platform: mipi_rgb
+    model: SEEED-INDICATOR-D1
+    id: d1_lcd
+    reset_pin:
+      pca9554: lcd_expander
+      number: 5
+    auto_clear_enabled: false
+    update_interval: never
+
+output:
+  - platform: ledc
+    id: lcd_pwm
+    pin: GPIO45
+
+light:
+  - platform: monochromatic
+    id: d1_backlight
+    name: Display backlight
+    output: lcd_pwm
+    default_transition_length: 0s
+    restore_mode: ALWAYS_ON
+
+touchscreen:
+  - platform: ft5x06
+    id: d1_touch
+    display: d1_lcd
+    transform:
+      mirror_x: true
+      mirror_y: true
+
+lvgl:
+  displays: [d1_lcd]
+  touchscreens: [d1_touch]
