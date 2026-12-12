@@ -84,7 +84,7 @@ script:
       force: bool
     then:
       - lambda: |-
-          auto &backlight = id(d1_backlight);
+          auto &backlight = *id(d1_backlight);
           const auto &reading = id(ha_illuminance).state;
           char *end = nullptr;
           const float lux = strtof(reading.c_str(), &end);
