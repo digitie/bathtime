@@ -3,6 +3,10 @@ esp32:
   flash_size: 8MB
   framework:
     type: esp-idf
+    sdkconfig_options:
+      CONFIG_ESP32S3_DATA_CACHE_64KB: "y"
+      CONFIG_ESP32S3_DATA_CACHE_LINE_64B: "y"
+      CONFIG_SPIRAM_XIP_FROM_PSRAM: "y"
 
 psram:
   mode: octal
@@ -26,6 +30,7 @@ display:
   - platform: mipi_rgb
     model: SEEED-INDICATOR-D1
     id: d1_lcd
+    pclk_frequency: 12MHz
     reset_pin:
       pca9554: lcd_expander
       number: 5
@@ -49,6 +54,7 @@ touchscreen:
   - platform: ft5x06
     id: d1_touch
     display: d1_lcd
+    update_interval: 20ms
     transform:
       mirror_x: true
       mirror_y: true

@@ -1,9 +1,16 @@
+substitutions:
+  device_name: bathtime-common
+
 esphome:
-  name: bathtime
-  friendly_name: Bathtime
+  name: ${device_name}
+  friendly_name: Bathtime ${bathroom_name}
   min_version: 2026.11.1
   includes:
     - ../module/weather-forecast.h
+  on_boot:
+    priority: -100
+    then:
+      - script.execute: rotate_dashboard
 
 packages:
   d1_display: !include ../bsp/d1-display.yaml
@@ -14,6 +21,20 @@ packages:
 
 logger:
   hardware_uart: UART0
+
+touchscreen:
+  - id: !extend d1_touch
+    on_touch:
+      - script.stop: rotate_dashboard
+      - script.execute: return_to_clock
+
+light:
+  - id: !extend d1_backlight
+    on_turn_on:
+      - delay: 1ms
+      - script.execute:
+          id: apply_bathroom_lux
+          force: true
 
 json:
 
