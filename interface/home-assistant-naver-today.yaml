@@ -1,0 +1,28 @@
+# Optional first-screen forecast if the Naver weather entity omits today.
+rest:
+  - resource: !secret bathtime_naver_today_url
+    scan_interval: 1800
+    timeout: 15
+    headers:
+      User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36
+      Accept-Language: ko-KR,ko;q=0.9
+      Referer: https://naver.com
+    sensor:
+      - name: Bathtime Naver Today
+        unique_id: bathtime_naver_today
+        value_template: >-
+          {%- set row = value | regex_findall('(?s)<li\\b[^>]*\\bclass="(?=(?:[^"]*\\s)?week_item(?:\\s|"))(?=(?:[^"]*\\s)?today(?:\\s|"))[^"]*"[^>]*>(.*?)</li>') | first | default('') -%}
+          {%- set date = row | regex_findall('class="date">\\s*(\\d+)\\.(\\d+)\\.') | first | default([]) -%}
+          {%- set confidence = row | regex_findall('class="rainfall">\\s*(\\d+)\\s*%') -%}
+          {%- set icons = row | regex_findall('\\bico_wt(\\d+)\\b') | map('int') | list -%}
+          {%- set conditions = ['', 'sunny', 'clear-night', 'partlycloudy', 'partlycloudy', 'partlycloudy', 'partlycloudy',
+              'cloudy', 'rainy', 'rainy', 'pouring', 'snowy', 'snowy', 'snowy', 'snowy-rainy', 'rainy', 'snowy-rainy',
+              'fog', 'lightning', 'hail', 'fog', 'snowy-rainy', 'rainy', 'snowy', 'snowy-rainy', 'partlycloudy',
+              'partlycloudy', 'partlycloudy', 'partlycloudy', 'rainy', 'snowy', 'rainy', 'snowy'] -%}
+          {%- if date | length == 2 and date[0] | int == now().month and date[1] | int == now().day
+              and icons | length == 2 and 0 < icons[0] < conditions | length and 0 < icons[1] < conditions | length
+              and confidence | length == 2 and confidence[0] | int <= 100 and confidence[1] | int <= 100 -%}
+            {{ [now().strftime('%Y%m%d'), conditions[icons[0]], conditions[icons[1]], confidence[0], confidence[1]] | join('|') }}
+          {%- else -%}
+            unavailable
+          {%- endif -%}

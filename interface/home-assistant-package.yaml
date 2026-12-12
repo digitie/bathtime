@@ -9,6 +9,7 @@ template:
         entity_id:
           - !secret bathtime_weather_entity
           - sensor.bathtime_particulate_forecast
+          - sensor.bathtime_naver_today
         not_to: [unknown, unavailable]
     actions:
       - action: weather.get_forecasts
@@ -23,6 +24,7 @@ template:
             {%- set weather = (forecast_response | default({}) | first | default(none)) -%}
             {%- set days = forecast_response[weather].get('forecast', []) if weather is not none else [] -%}
             {%- set air = state_attr('sensor.bathtime_particulate_forecast', 'hourly') or {} -%}
+            {%- set today = states('sensor.bathtime_naver_today').split('|') -%}
             {%- set output = namespace(rows=[]) -%}
             {%- for offset in range(7) -%}
               {%- set date = (now() + timedelta(days=offset)).date() -%}
@@ -35,8 +37,19 @@ template:
               {%- endfor -%}
               {%- set am = match.items | selectattr('is_daytime', 'eq', true) | first | default({}) -%}
               {%- set pm = match.items | selectattr('is_daytime', 'eq', false) | first | default({}) -%}
-              {%- set any_period = am or pm -%}
-              {%- set probabilities = [am.get('precipitation_probability'), pm.get('precipitation_probability')] | select('number') | list -%}
+              {%- set low = [am.get('templow'), pm.get('templow')] | select('number') | first | default(none) -%}
+              {%- set high = [am.get('temperature'), pm.get('temperature')] | select('number') | first | default(none) -%}
+              {%- set am_condition = am.get('condition') or '' -%}
+              {%- set pm_condition = pm.get('condition') or '' -%}
+              {%- set am_rain = am.get('precipitation_probability') -%}
+              {%- set pm_rain = pm.get('precipitation_probability') -%}
+              {%- if offset == 0 and today | length == 5 and today[0] == date.strftime('%Y%m%d') -%}
+                {%- set am_condition = am_condition or today[1] -%}
+                {%- set pm_condition = pm_condition or today[2] -%}
+                {%- set am_rain = am_rain if am_rain is number else today[3] | int(none) -%}
+                {%- set pm_rain = pm_rain if pm_rain is number else today[4] | int(none) -%}
+              {%- endif -%}
+              {%- set probabilities = [am_rain, pm_rain] | select('number') | list -%}
               {%- set rain = probabilities | max if probabilities else none -%}
               {%- set particles = namespace(pm10=[], pm25=[]) -%}
               {%- set timestamps = air.get('time', []) -%}
@@ -55,12 +68,12 @@ template:
               {%- endfor -%}
               {%- set output.rows = output.rows + [{
                 'date': date.strftime('%Y%m%d') | int,
-                'am': am.get('condition') or '',
-                'pm': pm.get('condition') or '',
-                'low': any_period.get('templow'),
-                'high': any_period.get('temperature'),
-                'am_rain': am.get('precipitation_probability'),
-                'pm_rain': pm.get('precipitation_probability'),
+                'am': am_condition,
+                'pm': pm_condition,
+                'low': low,
+                'high': high,
+                'am_rain': am_rain if am_rain is number else none,
+                'pm_rain': pm_rain if pm_rain is number else none,
                 'pm10': (particles.pm10 | average | round(0)) if particles.pm10 else none,
                 'pm25': (particles.pm25 | average | round(0)) if particles.pm25 else none,
                 'rain': rain

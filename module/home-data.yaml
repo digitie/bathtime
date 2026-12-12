@@ -38,6 +38,10 @@ text_sensor:
   - platform: homeassistant
     id: ha_illuminance
     entity_id: !secret bathroom_illuminance
+    on_value:
+      - script.execute:
+          id: apply_bathroom_lux
+          force: false
   - platform: homeassistant
     id: ha_light_state
     entity_id: !secret bathroom_light
@@ -75,6 +79,28 @@ text_sensor:
     attribute: title_4
 
 script:
+  - id: apply_bathroom_lux
+    parameters:
+      force: bool
+    then:
+      - lambda: |-
+          auto &backlight = id(d1_backlight);
+          const auto &reading = id(ha_illuminance).state;
+          char *end = nullptr;
+          const float lux = strtof(reading.c_str(), &end);
+          if (end == reading.c_str() || *end != '\0' || !std::isfinite(lux) || lux < 0.0f ||
+              !backlight.remote_values.is_on()) {
+            return;
+          }
+          const float brightness = std::min(0.90f, 0.30f + 0.28f * std::log10(1.0f + lux / 5.0f));
+          const float threshold = force ? 0.005f : 0.06f;
+          if (std::abs(brightness - backlight.remote_values.get_brightness()) < threshold) {
+            return;
+          }
+          auto call = backlight.turn_on();
+          call.set_brightness(brightness);
+          call.set_transition_length(1000);
+          call.perform();
   - id: set_bath_light
     parameters:
       turn_on: bool

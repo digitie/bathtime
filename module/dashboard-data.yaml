@@ -2,6 +2,9 @@ interval:
   - interval: 1s
     then:
       - lambda: |-
+          if (lv_display_get_screen_loading(lv_display_get_default()) != nullptr) {
+            return;
+          }
           const auto update = [](lv_obj_t *widget, const std::string &text) {
             if (text != lv_label_get_text(widget)) {
               lv_label_set_text(widget, text.c_str());
